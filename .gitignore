@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.idea/
+
+# created by the server when it runs
+/config.json
+/data/
+/logs/

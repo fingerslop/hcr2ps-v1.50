@@ -1,0 +1,40 @@
+name: build
+
+on:
+  push:
+    branches: [release, dev]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: build
+        run: |
+          for target in win-x64 linux-x64 linux-arm64; do
+            dotnet publish -c Release -r $target --self-contained -o out/$target \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+            (cd out/$target && zip -r ../hcr2-server-$target.zip .)
+          done
+
+      # every commit on release becomes a release, every commit on dev a prerelease
+      - name: publish
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.run_number }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = release ]; then
+            gh release create "v$NUMBER" out/*.zip --target "$GITHUB_SHA" --title "v$NUMBER" --notes "$NOTES" --latest
+          else
+            gh release create "dev-$NUMBER" out/*.zip --target "$GITHUB_SHA" --title "dev $NUMBER" --notes "$NOTES" --prerelease
+          fi
